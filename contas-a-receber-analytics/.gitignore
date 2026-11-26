@@ -1,0 +1,19 @@
+# dados (gerados com: python -m app.gerar_dados)
+data/*.csv
+data/historico/
+
+# python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# node
+node_modules/
+dist/
+
+# editor / sistema
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
