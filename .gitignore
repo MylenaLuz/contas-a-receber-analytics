@@ -17,3 +17,7 @@ dist/
 .idea/
 .DS_Store
 Thumbs.db
+
+# banco das tratativas e registro de alertas
+data/*.db
+data/alertas_enviados.txt

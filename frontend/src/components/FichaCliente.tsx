@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
-import { buscarCliente, type Ficha, type NomeCartao, type Parametros } from "../api";
-import { fmtData, fmtInteiro, fmtMoeda } from "../formato";
+import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { buscarCliente, type FichaV2, type NomeCartao, type Parametros } from "../api";
+import { fmtData, fmtDiaMes, fmtEixoMoeda, fmtInteiro, fmtMoeda } from "../formato";
+import { CORES, EIXO, GRADE, TOOLTIP } from "./graficoTema";
+import { FormTratativa, ListaTratativas } from "./Tratativas";
 
 const NOMES_LISTAS: Record<NomeCartao, string> = {
   boletos: "Boletos vencidos",
@@ -13,17 +16,19 @@ type Props = { codigo: string; p: Parametros; aoFechar: () => void };
 
 /** Painel lateral com tudo sobre um cliente. Abre ao clicar no nome em qualquer lista. */
 export function FichaCliente({ codigo, p, aoFechar }: Props) {
-  const [ficha, setFicha] = useState<Ficha | null>(null);
+  const [ficha, setFicha] = useState<FichaV2 | null>(null);
   const [erro, setErro] = useState<string | null>(null);
+  const [recarga, setRecarga] = useState(0);
+  const [registrando, setRegistrando] = useState(false);
 
   useEffect(() => {
     const controle = new AbortController();
-    setFicha(null);
     buscarCliente(codigo, p, controle.signal)
       .then(setFicha)
       .catch((e) => e.name !== "AbortError" && setErro(e.message));
     return () => controle.abort();
-  }, [codigo, p]);
+  }, [codigo, p, recarga]);
+  useEffect(() => setFicha(null), [codigo]);
 
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => e.key === "Escape" && aoFechar();
@@ -42,6 +47,17 @@ export function FichaCliente({ codigo, p, aoFechar }: Props) {
             <header className="ficha-topo">
               <span className="topo-rotulo">Cliente {ficha.cliente.codigo} · {ficha.cliente.regiao}</span>
               <h2>{ficha.cliente.nome}</h2>
+              {ficha.score && (
+                <div className="ficha-score">
+                  <span className={`nota nota-${ficha.score.nota}`} title="Chance de uma compra típica atrasar 15+ dias">
+                    Score {ficha.score.nota}
+                  </span>
+                  <span className="ficha-score-texto">
+                    {(ficha.score.prob * 100).toFixed(1).replace(".", ",")}% de chance de atrasar 15+ dias
+                    {ficha.score.motivos.length > 0 && ` · pesou: ${ficha.score.motivos.join("; ")}`}
+                  </span>
+                </div>
+              )}
               <div className="ficha-listas">
                 {ficha.nas_listas.length === 0
                   ? <span className="etiqueta ok">Não aparece em nenhuma conferência</span>
@@ -56,6 +72,39 @@ export function FichaCliente({ codigo, p, aoFechar }: Props) {
               <Numero rotulo={`Comprou nos últimos ${p.janela_vendas} dias`} valor={fmtMoeda(ficha.resumo.comprado_janela)}
                       sub={`última compra em ${fmtData(ficha.resumo.ultima_compra)}`} />
             </div>
+
+            {ficha.historico.length > 1 && (
+              <>
+                <h3>Evolução nos últimos {ficha.historico.length} dias úteis (R$)</h3>
+                <div className="ficha-grafico">
+                  <ResponsiveContainer width="100%" height={180}>
+                    <LineChart data={ficha.historico} margin={{ top: 8, right: 12, left: 4, bottom: 0 }}>
+                      <CartesianGrid vertical={false} stroke={GRADE} />
+                      <XAxis dataKey="data" tickFormatter={fmtDiaMes} tick={EIXO} axisLine={false} tickLine={false} minTickGap={24} />
+                      <YAxis tickFormatter={(v) => fmtEixoMoeda(Number(v))} tick={EIXO} axisLine={false} tickLine={false} width={70} />
+                      <Tooltip formatter={(v) => fmtMoeda(Number(v))} labelFormatter={(l) => fmtData(String(l))} {...TOOLTIP} />
+                      <Legend wrapperStyle={{ fontSize: 12 }} />
+                      <Line dataKey="em_aberto" name="Em aberto" stroke={CORES[0]} strokeWidth={2} dot={false} />
+                      <Line dataKey="vencido" name="Vencido" stroke={CORES[1]} strokeWidth={2} dot={false} />
+                    </LineChart>
+                  </ResponsiveContainer>
+                </div>
+              </>
+            )}
+
+            <div className="ficha-secao-topo">
+              <h3>Contatos e promessas
+                {ficha.taxa_promessas !== null &&
+                  <span className="dica">cumpriu {Math.round(ficha.taxa_promessas * 100)}% das promessas</span>}
+              </h3>
+              {!registrando && <button className="botao" onClick={() => setRegistrando(true)}>+ Registrar contato</button>}
+            </div>
+            {registrando && (
+              <FormTratativa codigo={codigo} valorSugerido={ficha.resumo.vencido || undefined}
+                             aoCancelar={() => setRegistrando(false)}
+                             aoSalvar={() => { setRegistrando(false); setRecarga((n) => n + 1); }} />
+            )}
+            <ListaTratativas itens={ficha.tratativas} aoMudar={() => setRecarga((n) => n + 1)} />
 
             <h3>Títulos em aberto ({fmtInteiro(ficha.abertos.length)})</h3>
             <div className="tabela-rolagem ficha-tabela">
