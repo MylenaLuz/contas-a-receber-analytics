@@ -95,7 +95,7 @@ export type Saude = { ok: boolean; versao: string | null; data_referencia: strin
 export const buscarSaude = () => pegar<Saude>("/api/saude");
 
 export type Severidade = "alta" | "media" | "baixa" | "positiva";
-export type Pagina = "conferencias" | "cobranca" | "tendencias" | "previsao" | "qualidade";
+export type Pagina = "conferencias" | "cobranca" | "tendencias" | "previsao" | "qualidade" | "envio";
 export type Acao =
   | { tipo: "lista"; lista: NomeLista; so_novos?: boolean }
   | { tipo: "cliente"; codigo: string }
@@ -201,3 +201,14 @@ export type FichaV2 = Ficha & {
   tratativas: Tratativa[];
   taxa_promessas: number | null;
 };
+
+// ================================================================ envio do relatório
+export type ConfigEnvio = { destinatarios: string[]; so_alertas: boolean; canais: { email: boolean; teams: boolean } };
+export const buscarEnvio = () => pegar<ConfigEnvio>("/api/envio");
+export const salvarEnvio = async (c: { destinatarios: string[]; so_alertas: boolean }) => {
+  const r = await fetch("/api/envio", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(c) });
+  if (!r.ok) throw new Error((await r.json().catch(() => null))?.detail ?? `Erro ${r.status}`);
+  return r.json() as Promise<ConfigEnvio>;
+};
+export const enviarAgora = (canal: "email" | "teams", destinatarios?: string[]) =>
+  enviar<{ enviado: boolean; para: string[] }>("/api/envio/agora", "POST", { canal, destinatarios: destinatarios ?? null });

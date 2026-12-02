@@ -21,7 +21,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
-from . import (exportar, fila, historico, insights, previsao, qualidade, recuperacao, regras, risco, serie,
+from . import (configuracao, exportar, fila, historico, insights, previsao, qualidade, recuperacao, regras, risco, serie,
                tratativas, variacao)
 from .regras import Parametros
 
@@ -33,7 +33,7 @@ TRATATIVAS_DB = Path(os.getenv("TRATATIVAS_DB", DADOS / "tratativas.db"))
 EXCLUSOES = frozenset(os.getenv("EXCLUSOES", "900001,900002,900003,900004").split(","))
 
 app = FastAPI(title="Contas a Receber · Conferências diárias", version="2.0.0")
-app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173"], allow_methods=["GET", "POST", "DELETE"],
+app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173"], allow_methods=["GET", "POST", "PUT", "DELETE"],
                    allow_headers=["*"], expose_headers=["Content-Disposition"])
 
 
@@ -461,3 +461,59 @@ def api_qualidade():
     """Verificações do arquivo de hoje (repetidos, sumiços, variação de linhas...)."""
     a = analise()
     return {"data": a.ref.isoformat(), **a.qualidade}
+
+
+# ---------------------------------------------------------------- envio do relatório
+
+class ConfigEnvio(BaseModel):
+    destinatarios: list[str] = Field(default_factory=list, max_length=configuracao.MAX_DESTINATARIOS)
+    so_alertas: bool = False
+
+
+class PedidoEnvio(BaseModel):
+    canal: Literal["email", "teams"] = "email"
+    destinatarios: list[str] | None = None  # vazio = os salvos
+
+
+@app.get("/api/envio")
+def api_envio():
+    """Destinatários escolhidos e quais canais o servidor tem configurados (sem nenhum segredo)."""
+    return {**configuracao.ler(TRATATIVAS_DB), "canais": configuracao.canais()}
+
+
+@app.put("/api/envio")
+def api_salvar_envio(c: ConfigEnvio):
+    try:
+        return {**configuracao.salvar(TRATATIVAS_DB, c.destinatarios, c.so_alertas), "canais": configuracao.canais()}
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+
+
+@app.get("/api/envio/previa")
+def api_previa():
+    """O e-mail exatamente como vai sair (HTML)."""
+    from . import notificar
+    resumo = insights_do_dia(Parametros(exclusoes=EXCLUSOES), 6)
+    return Response(notificar.pagina(resumo, os.getenv("PAINEL_URL")), media_type="text/html")
+
+
+@app.post("/api/envio/agora")
+def api_enviar_agora(pedido: PedidoEnvio):
+    """Envia o resumo do dia agora, pelo canal escolhido."""
+    from . import notificar
+    try:
+        para = (configuracao.validar_emails(pedido.destinatarios) if pedido.destinatarios
+                else configuracao.destinatarios(TRATATIVAS_DB))
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+    resumo = insights_do_dia(Parametros(exclusoes=EXCLUSOES), 6)
+    try:
+        if pedido.canal == "email":
+            notificar.enviar_email(resumo, os.getenv("PAINEL_URL"), para)
+        else:
+            notificar.enviar_teams(resumo, os.getenv("PAINEL_URL"))
+    except RuntimeError as e:
+        raise HTTPException(409, str(e)) from e
+    except Exception as e:  # noqa: BLE001 - erro do servidor de e-mail/Teams volta legível para a tela
+        raise HTTPException(502, f"Falha ao enviar: {e}") from e
+    return {"enviado": True, "canal": pedido.canal, "para": para if pedido.canal == "email" else []}

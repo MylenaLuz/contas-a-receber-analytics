@@ -13,6 +13,7 @@ import { PorQueMudou } from "./components/PorQueMudou";
 import { TabelaDetalhe } from "./components/TabelaDetalhe";
 import { fmtData, fmtInteiro } from "./formato";
 import { Cobranca } from "./paginas/Cobranca";
+import { Envio } from "./paginas/Envio";
 import { Previsao } from "./paginas/Previsao";
 import { Qualidade } from "./paginas/Qualidade";
 import { Tendencias } from "./paginas/Tendencias";
@@ -24,6 +25,7 @@ const PAGINAS: { id: Pagina; rotulo: string }[] = [
   { id: "tendencias", rotulo: "Tendências" },
   { id: "previsao", rotulo: "Previsão" },
   { id: "qualidade", rotulo: "Qualidade" },
+  { id: "envio", rotulo: "Envio do relatório" },
 ];
 const VERIFICAR_A_CADA_MS = 60_000;
 
@@ -187,6 +189,7 @@ export default function App() {
       {pagina === "tendencias" && <Tendencias p={p} versao={versao} />}
       {pagina === "previsao" && <Previsao versao={versao} aoAbrirCliente={setCliente} />}
       {pagina === "qualidade" && <Qualidade q={qualidade} />}
+      {pagina === "envio" && <Envio />}
 
       {cliente && <FichaCliente codigo={cliente} p={p} aoFechar={fecharCliente} />}
       {explicar && <PorQueMudou nome={explicar.nome} titulo={explicar.titulo} p={p} aoFechar={fecharExplicar} />}

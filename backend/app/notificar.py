@@ -10,7 +10,8 @@ que o ERP grava o arquivo (cron no Linux, Agendador de Tarefas no Windows):
 
 Configuração por variáveis de ambiente (nada fica no código):
 
-    SMTP_HOST, SMTP_PORTA (587), SMTP_USUARIO, SMTP_SENHA, EMAIL_DE, EMAIL_PARA (separados por vírgula)
+    SMTP_HOST, SMTP_PORTA (587), SMTP_USUARIO, SMTP_SENHA, EMAIL_DE
+    EMAIL_PARA         só se ninguém foi escolhido no painel (tela "Envio do relatório")
     TEAMS_WEBHOOK      URL do webhook de entrada do canal (Workflows / Incoming Webhook)
     PAINEL_URL         endereço do painel, para o link no fim da mensagem
 
@@ -29,7 +30,7 @@ import urllib.request
 from email.message import EmailMessage
 from pathlib import Path
 
-from . import main
+from . import configuracao, main
 from .regras import Parametros
 
 ICONE = {"alta": "🔴", "media": "🟠", "baixa": "🔵", "positiva": "🟢"}
@@ -77,12 +78,16 @@ def cartao_teams(resumo: dict, url: str | None) -> dict:
                     "version": "1.4", "body": corpo, "actions": acoes}}]}
 
 
-def enviar_email(resumo: dict, url: str | None) -> None:
-    host, para = os.environ["SMTP_HOST"], os.environ["EMAIL_PARA"]
+def enviar_email(resumo: dict, url: str | None, para: list[str]) -> None:
+    host = os.environ.get("SMTP_HOST")
+    if not host:
+        raise RuntimeError("Servidor de e-mail não configurado (variável SMTP_HOST)")
+    if not para:
+        raise RuntimeError("Nenhum destinatário escolhido")
     msg = EmailMessage()
     msg["Subject"] = f"Contas a Receber · {len(resumo['insights'])} destaques do dia"
     msg["From"] = os.getenv("EMAIL_DE", os.getenv("SMTP_USUARIO", "painel@localhost"))
-    msg["To"] = para
+    msg["To"] = ", ".join(para)
     msg.set_content(texto(resumo, url))
     msg.add_alternative(pagina(resumo, url), subtype="html")
     with smtplib.SMTP(host, int(os.getenv("SMTP_PORTA", "587")), timeout=30) as s:
@@ -93,6 +98,8 @@ def enviar_email(resumo: dict, url: str | None) -> None:
 
 
 def enviar_teams(resumo: dict, url: str | None) -> None:
+    if not os.getenv("TEAMS_WEBHOOK"):
+        raise RuntimeError("Teams não configurado (variável TEAMS_WEBHOOK)")
     req = urllib.request.Request(os.environ["TEAMS_WEBHOOK"], data=json.dumps(cartao_teams(resumo, url)).encode(),
                                  headers={"Content-Type": "application/json"}, method="POST")
     with urllib.request.urlopen(req, timeout=30) as r:
@@ -118,12 +125,14 @@ def main_cli(argv: list[str] | None = None) -> int:
     ap.add_argument("--email", action="store_true")
     ap.add_argument("--teams", action="store_true")
     ap.add_argument("--previa", type=Path, help="grava o HTML do e-mail neste arquivo (não envia nada)")
-    ap.add_argument("--so-alertas", action="store_true", help="só alertas graves ainda não avisados hoje")
+    ap.add_argument("--so-alertas", action="store_true",
+                    help="só alertas graves ainda não avisados hoje (padrão: o que foi escolhido no painel)")
+    ap.add_argument("--para", help="e-mails separados por vírgula (padrão: os escolhidos no painel)")
     ap.add_argument("--maximo", type=int, default=6)
     a = ap.parse_args(argv)
 
     resumo = main.insights_do_dia(Parametros(exclusoes=main.EXCLUSOES), a.maximo)
-    if a.so_alertas:
+    if a.so_alertas or configuracao.ler(main.TRATATIVAS_DB)["so_alertas"]:
         resumo = so_alertas_novos(resumo, main.DADOS / "alertas_enviados.txt")
         if not resumo["insights"]:
             print("Nenhum alerta novo.")
@@ -134,8 +143,9 @@ def main_cli(argv: list[str] | None = None) -> int:
         a.previa.write_text(pagina(resumo, url), encoding="utf-8")
         print(f"\nPrévia gravada em {a.previa}")
     if a.email:
-        enviar_email(resumo, url)
-        print("E-mail enviado.")
+        para = configuracao.validar_emails(a.para.split(",")) if a.para else configuracao.destinatarios(main.TRATATIVAS_DB)
+        enviar_email(resumo, url, para)
+        print(f"E-mail enviado para {', '.join(para)}.")
     if a.teams:
         enviar_teams(resumo, url)
         print("Mensagem enviada ao Teams.")

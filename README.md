@@ -90,7 +90,7 @@ generativa**: todo número vem de uma conta que dá para mostrar e testar.
 | **Fila de cobrança** | Cobrança | ordena clientes por `valor vencido × (1 − chance de pagar sozinho em 7 dias) × chance de ainda recuperar em 90`. Quem tem promessa pendente sai da fila; promessa quebrada volta com peso maior. |
 | **Contatos e promessas** | ficha e fila | ligação, e-mail, promessa (data e valor), negociação. Ficam num SQLite. A situação da promessa (pendente, cumprida, quebrada) **não é digitada**: é calculada cruzando a promessa com os pagamentos detectados. |
 | **Qualidade do arquivo** | Qualidade | títulos repetidos, títulos que sumiram, variação de linhas fora do normal, valores zerados, data do arquivo. Com erro, aparece uma faixa vermelha no topo. |
-| **Resumo por e-mail / Teams** | `python -m app.notificar` | os mesmos insights, agendados para depois da exportação do ERP. `--so-alertas` avisa só alertas graves ainda não enviados no dia. |
+| **Resumo por e-mail / Teams** | aba *Envio do relatório* + `python -m app.notificar` | quem recebe é escolhido na tela (salvo no banco, nada fixo no código), com prévia e botão "Enviar agora". O agendado usa a mesma lista; `--so-alertas` avisa só alertas graves ainda não enviados no dia. Senha e servidor ficam só em variáveis de ambiente. |
 | **Atualização ao vivo** | todo o painel | o front consulta `/api/saude` a cada minuto; quando o ERP grava um arquivo novo, tudo é recalculado e o assistente reabre com "arquivo atualizado às HH:MM". |
 
 <table><tr>
@@ -186,7 +186,11 @@ cd backend && python -m app.notificar --previa resumo.html
 | `PASTA_HISTORICO` | `data/historico` | Onde ficam as cópias diárias |
 | `EXCLUSOES` | `900001,...` | Códigos de cliente que nunca entram nas listas (lançamentos financeiros) |
 | `TRATATIVAS_DB` | `data/tratativas.db` | Banco SQLite dos contatos e promessas |
-| `SMTP_HOST`, `SMTP_PORTA`, `SMTP_USUARIO`, `SMTP_SENHA`, `EMAIL_DE`, `EMAIL_PARA` | — | Envio do resumo por e-mail (`notificar --email`) |
+| `SMTP_HOST` | — | Servidor de e-mail (ex.: `smtp.office365.com`, `smtp.gmail.com`). Sem ele, o envio por e-mail fica desligado |
+| `SMTP_PORTA` | `587` | Porta do servidor (STARTTLS) |
+| `SMTP_USUARIO`, `SMTP_SENHA` | — | Login da conta que envia (no Gmail/Microsoft 365, use uma *senha de app*) |
+| `EMAIL_DE` | `SMTP_USUARIO` | Remetente que aparece no e-mail |
+| `EMAIL_PARA` | — | Só um reserva: **os destinatários são escolhidos no painel**, na aba *Envio do relatório* |
 | `TEAMS_WEBHOOK` | — | Webhook do canal do Teams (`notificar --teams`) |
 | `PAINEL_URL` | — | Link para o painel no fim do resumo |
 

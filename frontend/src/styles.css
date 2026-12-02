@@ -323,3 +323,15 @@ tr.linha-aberta td { background: #0E1E33; }
 .sev-baixa { border-left-color: var(--ciano); } .sev-baixa .insight-icone { background: var(--ciano); }
 .sev-positiva { border-left-color: var(--ok); } .sev-positiva .insight-icone { background: var(--ok); }
 .assistente-rodape { font-size: 11px; color: var(--texto-2); padding: 10px 16px; border-top: 1px solid var(--borda); }
+
+/* envio do relatório */
+.envio-novo { display: flex; gap: 8px; max-width: 640px; }
+.envio-novo input { flex: 1; background: var(--fundo); border: 1px solid var(--borda); border-radius: 6px; padding: 7px 10px; min-width: 0; }
+.envio-lista { list-style: none; padding: 0; margin: 14px 0; display: flex; flex-direction: column; gap: 6px; max-width: 640px; }
+.envio-lista li { display: flex; justify-content: space-between; align-items: center; background: var(--fundo);
+  border: 1px solid var(--borda); border-radius: 6px; padding: 6px 10px; font-size: 14px; }
+.envio-opcao { margin: 4px 0 12px; }
+.envio-acoes { justify-content: flex-start; flex-wrap: wrap; }
+.envio-ok { color: var(--ok); font-size: 14px; }
+.envio-previa { width: 100%; max-width: 720px; height: 520px; border: 1px solid var(--borda); border-radius: 8px; background: #fff; margin-top: 12px; }
+code { background: var(--fundo); padding: 1px 5px; border-radius: 4px; font-size: 12px; }

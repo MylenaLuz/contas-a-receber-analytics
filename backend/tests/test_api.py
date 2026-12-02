@@ -218,3 +218,30 @@ def test_resumo_por_email_e_teams(cliente, tmp_path):
     resumo = main.insights_do_dia(main.Parametros(exclusoes=main.EXCLUSOES))
     card = notificar.cartao_teams(resumo, "http://painel")
     assert card["attachments"][0]["content"]["type"] == "AdaptiveCard"
+
+
+# ---------------------------------------------------------------- envio do relatório
+
+def test_destinatarios_escolhidos_no_painel(cliente, monkeypatch):
+    monkeypatch.delenv("SMTP_HOST", raising=False)
+    r = cliente.put("/api/envio", json={"destinatarios": [" a@empresa.com.br", "A@empresa.com.br", "b@x.com"],
+                                        "so_alertas": False})
+    assert r.status_code == 200 and r.json()["destinatarios"] == ["a@empresa.com.br", "b@x.com"]
+    assert cliente.get("/api/envio").json()["canais"] == {"email": False, "teams": False}
+    assert cliente.put("/api/envio", json={"destinatarios": ["nao-e-email"]}).status_code == 422
+    assert "Contas a Receber" in cliente.get("/api/envio/previa").text
+    # sem servidor configurado, o envio explica o que falta em vez de quebrar
+    r = cliente.post("/api/envio/agora", json={"canal": "email"})
+    assert r.status_code == 409 and "SMTP_HOST" in r.json()["detail"]
+
+
+def test_envio_usa_os_escolhidos(cliente, monkeypatch):
+    from app import notificar
+    enviados = {}
+    monkeypatch.setenv("SMTP_HOST", "smtp.exemplo")
+    monkeypatch.setattr(notificar, "enviar_email", lambda resumo, url, para: enviados.update(para=para))
+    cliente.put("/api/envio", json={"destinatarios": ["c@empresa.com.br"]})
+    r = cliente.post("/api/envio/agora", json={"canal": "email"})
+    assert r.status_code == 200 and enviados["para"] == ["c@empresa.com.br"]
+    cliente.post("/api/envio/agora", json={"canal": "email", "destinatarios": ["d@empresa.com.br"]})
+    assert enviados["para"] == ["d@empresa.com.br"]

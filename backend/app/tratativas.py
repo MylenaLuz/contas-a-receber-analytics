@@ -164,7 +164,8 @@ def semear_exemplos(caminho: Path, mundo: pd.DataFrame, hoje: date, semente: int
     cumpridas olhando os pagamentos do histórico, como faria com dados reais.
     """
     rng = np.random.default_rng(semente + 7)
-    caminho.unlink(missing_ok=True)
+    with closing(_conectar(caminho)) as con, con:  # só as tratativas: a configuração de envio fica
+        con.execute("DELETE FROM tratativas")
     abertos = mundo[(mundo["_FIXO"] == "") & (mundo["DT_VENCIMENTO"] < pd.Timestamp(hoje) - pd.Timedelta(days=10))
                     & (mundo["DT_VENCIMENTO"] > pd.Timestamp(hoje) - pd.Timedelta(days=60))
                     & (mundo["_PAGTO"].isna() | (mundo["_PAGTO"] > mundo["DT_VENCIMENTO"] + pd.Timedelta(days=7)))]
