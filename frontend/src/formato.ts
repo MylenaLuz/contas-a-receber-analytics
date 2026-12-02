@@ -14,3 +14,8 @@ export const fmtData = (iso: string) => {
 
 /** "2026-11-25" → "25/11" */
 export const fmtDiaMes = (iso: string) => fmtData(iso).slice(0, 5);
+
+/** Rótulo de eixo em R$, curto e sem quebrar linha: "390 mil", "1,2 mi". O título do gráfico diz que é R$. */
+export const fmtEixoMoeda = (v: number) =>
+  Math.abs(v) >= 1e6 ? `${(v / 1e6).toFixed(1).replace(".", ",")} mi`
+    : Math.abs(v) >= 1e3 ? `${Math.round(v / 1e3)} mil` : `${Math.round(v)}`;

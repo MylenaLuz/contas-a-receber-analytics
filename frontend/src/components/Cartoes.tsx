@@ -6,9 +6,10 @@ type Props = {
   p: Parametros;
   selecionada: NomeLista;
   aoSelecionar: (n: NomeLista, soNovos?: boolean) => void;
+  aoExplicar: (n: NomeCartao, titulo: string) => void;
 };
 
-export function Cartoes({ resumo, p, selecionada, aoSelecionar }: Props) {
+export function Cartoes({ resumo, p, selecionada, aoSelecionar, aoExplicar }: Props) {
   const itens: { nome: NomeCartao; titulo: string; unidade: string }[] = [
     { nome: "boletos", titulo: `Boletos vencidos +${p.dias_boleto} dias`, unidade: "boletos" },
     { nome: "carteiras", titulo: `Carteiras em aberto +${p.dias_carteira} dias`, unidade: "carteiras" },
@@ -30,6 +31,7 @@ export function Cartoes({ resumo, p, selecionada, aoSelecionar }: Props) {
               <span className="cartao-valor">{fmtMoeda(c.valor)}</span>
             </button>
             {c.novos !== null && (
+              <div className="cartao-rodape">
               <button
                 className={`novos ${c.novos === 0 ? "zero" : ""}`}
                 disabled={c.novos === 0}
@@ -38,6 +40,11 @@ export function Cartoes({ resumo, p, selecionada, aoSelecionar }: Props) {
               >
                 {c.novos === 0 ? "nenhum novo hoje" : `+${fmtInteiro(c.novos)} novos hoje`}
               </button>
+              <button className="explicar" onClick={() => aoExplicar(it.nome, it.titulo)}
+                      title="O que entrou e o que saiu desde o dia anterior">
+                por que mudou?
+              </button>
+              </div>
             )}
           </div>
         );
